@@ -1,0 +1,28 @@
+name: PocketRoom
+options:
+  deploymentTarget:
+    iOS: '18.0'
+packages:
+  VRMKit:
+    url: https://github.com/tattn/VRMKit.git
+    exactVersion: 0.10.0
+targets:
+  PocketRoom:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    dependencies:
+      - package: VRMKit
+        product: VRMKit
+      - package: VRMKit
+        product: VRMSceneKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.linko.pocketroom
+        SWIFT_VERSION: '5.0'
+        MARKETING_VERSION: '0.1.0'
+        CURRENT_PROJECT_VERSION: '1'
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSCameraUsageDescription: 'Track your viewing position locally to render perspective.'
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        TARGETED_DEVICE_FAMILY: '1,2'
