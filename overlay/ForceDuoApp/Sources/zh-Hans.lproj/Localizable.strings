@@ -109,3 +109,6 @@
 "This app is not eligible for the SDK 27.0 test. Refresh the app list and check its original SDK." = "此应用无法试用 SDK 27.0。请刷新列表并确认原始 SDK。";
 
 "Duplicate app records found. Refresh the list before continuing." = "发现重复的应用记录。请刷新列表后再继续。";
+
+"Live cache unavailable — read-only" = "系统缓存不可访问 · 只读模式";
+"Saved app information may be out of date. Existing selections and restore points are retained. Refresh to retry; changes require live cache access." = "历史应用信息可能已过期。已保留原有选择和还原记录，请刷新重试；修改需要系统缓存访问权限。";

@@ -82,7 +82,7 @@ extension AppCatalog {
 
 @main struct RecoveryTests {
     @MainActor static func fresh() -> AppCatalog {
-        for key in ["forced", "originals", "originalContainers", "recoverySnapshots", "restoreRequests", "unverifiedOverrides", "appliedTargets", "trialTargets", "compatibilityProtected"] {
+        for key in ["lastVerifiedCatalog", "forced", "originals", "originalContainers", "recoverySnapshots", "restoreRequests", "unverifiedOverrides", "appliedTargets", "trialTargets", "compatibilityProtected"] {
             UserDefaults.standard.removeObject(forKey: key)
         }
         FDEngine.shared.record = FDAppRecord()
@@ -112,6 +112,25 @@ extension AppCatalog {
     }
     @MainActor static func main() async {
         var c = fresh()
+        await c.reload()
+        await enable(c)
+        let savedSelection = c.selection
+        FDEngine.shared.failRead = true
+        await c.reload()
+        assert(c.catalogBlocked && c.apps.count == 1 && c.selection == savedSelection)
+        let checks = FDEngine.shared.writeChecks
+        c.deselectAll()
+        await c.apply()
+        assert(c.selection == savedSelection && FDEngine.shared.writeChecks == checks)
+        let offline = AppCatalog()
+        assert(offline.catalogBlocked && offline.apps.count == 1 && offline.originals["test.game"]?.major == 26)
+        await offline.reload()
+        assert(offline.catalogBlocked && offline.apps.count == 1)
+        FDEngine.shared.failRead = false
+        await offline.reload()
+        assert(!offline.catalogBlocked && offline.forced.contains("test.game"))
+        print("PASS: denied live cache preserves verified snapshot and restore points, blocks writes, and recovers on a successful read")
+        c = fresh()
         FDEngine.shared.extraRecords = [FDAppRecord()]
         await c.reload()
         assert(c.errorMessage != nil && c.apps.count == 1)

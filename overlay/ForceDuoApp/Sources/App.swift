@@ -191,6 +191,17 @@ struct AppListView: View {
                     .listRowInsets(EdgeInsets())
                 }
             }
+            if catalog.catalogBlocked {
+                Section {
+                    Label("Live cache unavailable — read-only", systemImage: "lock.shield")
+                        .font(.headline)
+                    Text("Saved app information may be out of date. Existing selections and restore points are retained. Refresh to retry; changes require live cache access.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Button("Reload", systemImage: "arrow.clockwise") { Task { await catalog.reload() } }
+                        .disabled(catalog.loading || catalog.applying)
+                }
+            }
             if catalog.loading && catalog.apps.isEmpty {
                 HStack { Spacer(); ProgressView("Reading the app cache…"); Spacer() }
                     .listRowBackground(Color.clear)
@@ -217,7 +228,9 @@ struct AppListView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button("Select all legacy apps", systemImage: "checklist") { catalog.selectAllLegacy() }
+                        .disabled(catalog.catalogBlocked)
                     Button("Deselect all", systemImage: "xmark.circle") { catalog.deselectAll() }
+                        .disabled(catalog.catalogBlocked)
                     Divider()
                     Button("Reload", systemImage: "arrow.clockwise") { Task { await catalog.reload() } }
                         .disabled(catalog.loading || catalog.applying)
@@ -292,7 +305,7 @@ struct AppRow: View {
                 .disabled(!catalog.canToggle(app))
         }
         .padding(.vertical, 2)
-        .disabled(catalog.applying || catalog.loading)
+        .disabled(catalog.catalogBlocked || catalog.applying || catalog.loading)
         .confirmationDialog("Sound / black screen recovery", isPresented: $showRecovery, titleVisibility: .visible) {
             Button("Restore only this app for the sound test") {
                 Task { await catalog.restoreAudioBaseline(for: app) }
@@ -387,7 +400,7 @@ struct ApplyBar: View {
         let pending = catalog.pendingChanges
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(pending.isEmpty ? LocalizedStringKey("No changes") : LocalizedStringKey("\(pending.count) pending changes"))
+                Text(catalog.catalogBlocked ? LocalizedStringKey("Live cache unavailable — read-only") : (pending.isEmpty ? LocalizedStringKey("No changes") : LocalizedStringKey("\(pending.count) pending changes")))
                     .font(.subheadline.weight(.semibold))
                 Text("\(catalog.selection.count) apps selected").font(.caption).foregroundStyle(.secondary)
             }
@@ -403,7 +416,7 @@ struct ApplyBar: View {
             }
             .buttonStyle(.glassProminent)
             .controlSize(.large)
-            .disabled(pending.isEmpty || catalog.applying || catalog.loading)
+            .disabled(catalog.catalogBlocked || pending.isEmpty || catalog.applying || catalog.loading)
         }
         .padding(.horizontal, 18).padding(.vertical, 12)
         .glassEffect(.regular, in: .capsule)

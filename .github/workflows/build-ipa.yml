@@ -2,7 +2,7 @@ name: Build Force Duo Compatibility Recovery IPA
 
 on:
   push:
-    branches: [main, sdk-recovery, "fix/compatibility-recovery"]
+    branches: [main, sdk-recovery, "fix/compatibility-recovery", "fix/ios-27-3-rc-cache"]
   workflow_dispatch:
 
 permissions:

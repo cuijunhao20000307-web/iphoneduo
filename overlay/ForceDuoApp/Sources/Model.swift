@@ -14,7 +14,7 @@ struct SDKVersion: Comparable, Hashable, Codable, CustomStringConvertible {
     var triple: [NSNumber] { [major, minor, patch].map { NSNumber(value: $0) } }
 }
 
-struct InstalledApp: Identifiable, Hashable {
+struct InstalledApp: Identifiable, Hashable, Codable {
     let id: String
     let name: String
     let signer: String
@@ -81,6 +81,9 @@ final class AppCatalog {
     var resultMessage: String?
     var storePath: String?
     var engineLog = ""
+    /// Only a successful live read can clear the read-only state.
+    private(set) var catalogBlocked = false
+    private let snapshotKey = "lastVerifiedCatalog"
     var icons: [String: UIImage] = [:]
 
     /// What the user wants enabled (UI toggles).
@@ -127,6 +130,12 @@ final class AppCatalog {
         restoreRequests = defaults.stringArray(forKey: "restoreRequests").map { Set($0) }
             ?? protectedApps.intersection(savedOriginals.keys)
         selection = forced.subtracting(compatibilityProtected).subtracting(restoreRequests)
+        if let data = defaults.data(forKey: snapshotKey),
+           let snapshot = try? JSONDecoder().decode([InstalledApp].self, from: data),
+           Set(snapshot.map(\.id)).count == snapshot.count {
+            apps = snapshot
+            catalogBlocked = true
+        }
     }
 
     func status(of app: InstalledApp) -> AppStatus {
@@ -137,7 +146,7 @@ final class AppCatalog {
     }
 
     func canToggle(_ app: InstalledApp) -> Bool {
-        app.id != Bundle.main.bundleIdentifier && !compatibilityProtected.contains(app.id) && status(of: app) != .native
+        !catalogBlocked && app.id != Bundle.main.bundleIdentifier && !compatibilityProtected.contains(app.id) && status(of: app) != .native
     }
 
     func apps(for filter: AppFilter, search: String) -> [InstalledApp] {
@@ -163,7 +172,7 @@ final class AppCatalog {
     }
 
     func setTrialTarget(_ version: SDKVersion?, for app: InstalledApp) {
-        guard !applying && !loading && canToggle(app) else { return }
+        guard !catalogBlocked && !applying && !loading && canToggle(app) else { return }
         guard version == nil || version == .trial27 || version == .trialLatest else { return }
         trialTargets[app.id] = version
         restoreRequests.remove(app.id)
@@ -194,7 +203,7 @@ final class AppCatalog {
         Binding(
             get: { self.selection.contains(app.id) },
             set: { on in
-                guard !self.applying && !self.loading else { return }
+                guard !self.catalogBlocked && !self.applying && !self.loading else { return }
                 if on {
                     guard self.canToggle(app) else { return }
                     let cancelledRestore = self.restoreRequests.remove(app.id) != nil
@@ -209,7 +218,7 @@ final class AppCatalog {
     }
 
     func selectAllLegacy() {
-        guard !applying && !loading else { return }
+        guard !catalogBlocked && !applying && !loading else { return }
         for app in apps where canToggle(app) && !restoreRequests.contains(app.id) &&
             (status(of: app) == .legacy || status(of: app) == .drifted) {
             selection.insert(app.id)
@@ -217,7 +226,7 @@ final class AppCatalog {
     }
 
     func deselectAll() {
-        guard !applying && !loading else { return }
+        guard !catalogBlocked && !applying && !loading else { return }
         for app in apps where originals[app.id] != nil {
             compatibilityProtected.insert(app.id)
             restoreRequests.insert(app.id)
@@ -227,7 +236,7 @@ final class AppCatalog {
     }
 
     func restoreOriginal(for app: InstalledApp) {
-        guard !applying && !loading, originals[app.id] != nil else { return }
+        guard !catalogBlocked && !applying && !loading, originals[app.id] != nil else { return }
         selection.remove(app.id)
         compatibilityProtected.insert(app.id)
         restoreRequests.insert(app.id)
@@ -235,7 +244,7 @@ final class AppCatalog {
     }
 
     func removeCompatibilityProtection(for app: InstalledApp) {
-        guard !applying && !loading else { return }
+        guard !catalogBlocked && !applying && !loading else { return }
         compatibilityProtected.remove(app.id)
         // Removing protection does not stage another SDK write.
         persist()
@@ -246,7 +255,7 @@ final class AppCatalog {
     }
 
     func recoverOriginal(for app: InstalledApp, announcePending: Bool = true) async {
-        guard !applying && !loading else { return }
+        guard !catalogBlocked && !applying && !loading else { return }
         loading = true
         errorMessage = nil
         resultMessage = nil
@@ -283,6 +292,7 @@ final class AppCatalog {
                 return
             }
             apps = list
+            saveCatalogSnapshot()
             // Start a new recovery from the verified executable, replacing any
             // older override history that no longer matches the current cache.
             clearTracking(for: id)
@@ -304,7 +314,7 @@ final class AppCatalog {
     }
 
     func restoreAudioBaseline(for app: InstalledApp) async {
-        guard !loading && !applying else { return }
+        guard !catalogBlocked && !loading && !applying else { return }
         resultMessage = nil
         errorMessage = nil
         guard let current = apps.first(where: { $0.id == app.id && $0.container == app.container }) else {
@@ -318,7 +328,7 @@ final class AppCatalog {
     }
 
     func canTestConservativeSDK(for app: InstalledApp) -> Bool {
-        guard app.id != Bundle.main.bundleIdentifier, !compatibilityProtected.contains(app.id),
+        guard !catalogBlocked, app.id != Bundle.main.bundleIdentifier, !compatibilityProtected.contains(app.id),
               !restoreRequests.contains(app.id) else { return false }
         if originals[app.id] != nil, originalContainers[app.id] != app.container { return false }
         let original = originals[app.id] ?? app.sdk
@@ -397,6 +407,7 @@ final class AppCatalog {
     func reload() async {
         guard !loading && !applying else { return }
         loading = true
+        resultMessage = nil
         errorMessage = nil
         defer { loading = false }
         let (result, log, path): (Result<[InstalledApp], Error>, String, String?) = await Task.detached {
@@ -413,11 +424,21 @@ final class AppCatalog {
         switch result {
         case .success(let list):
             apps = list
+            catalogBlocked = false
             didLoad = true
+            saveCatalogSnapshot()
             reconcile()
             scheduleIcons()
         case .failure(let error):
+            catalogBlocked = true
+            didLoad = false
             errorMessage = error.localizedDescription
+        }
+    }
+
+    private func saveCatalogSnapshot() {
+        if let encoded = try? JSONEncoder().encode(apps) {
+            defaults.set(encoded, forKey: snapshotKey)
         }
     }
 
@@ -484,7 +505,7 @@ final class AppCatalog {
     }
 
     private func apply(_ scope: WriteScope) async {
-        guard !applying && !loading else { return }
+        guard !catalogBlocked && !applying && !loading else { return }
         errorMessage = nil
         resultMessage = nil
         let changes: [String: SDKVersion]
@@ -561,6 +582,7 @@ final class AppCatalog {
         switch result {
         case .success(let (summary, verified)):
             apps = verified
+            saveCatalogSnapshot()
             let byID = Dictionary(uniqueKeysWithValues: verified.map { ($0.id, $0) })
             var failed: [String] = []
             for (id, version) in changes {
