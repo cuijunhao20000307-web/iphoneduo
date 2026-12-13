@@ -1,0 +1,35 @@
+name: Build Force Duo 1.0.1 Chinese
+on:
+  push:
+    branches: [build/forceduo-1-0-1-zh]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate project and localization
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
+          plutil -lint rebuild-1.0.1/ForceDuoApp/ForceDuo.xcodeproj/project.pbxproj
+          plutil -lint rebuild-1.0.1/ForceDuoApp/Sources/zh-Hans.lproj/Localizable.strings
+      - name: Build unsigned IPA
+        run: |
+          set -euo pipefail
+          xcodebuild -project rebuild-1.0.1/ForceDuoApp/ForceDuo.xcodeproj -scheme ForceDuo -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/ForceDuoDerived" CODE_SIGNING_ALLOWED=NO build
+          app="$RUNNER_TEMP/ForceDuoDerived/Build/Products/Release-iphoneos/ForceDuo.app"
+          test -f "$app/ForceDuo"
+          test -f "$app/zh-Hans.lproj/Localizable.strings"
+          mkdir -p "$RUNNER_TEMP/Package/Payload"
+          cp -R "$app" "$RUNNER_TEMP/Package/Payload/ForceDuo.app"
+          (cd "$RUNNER_TEMP/Package" && zip -qry "$GITHUB_WORKSPACE/ForceDuoApp-1.0.1-zh-Hans-unsigned.ipa" Payload)
+          unzip -t ForceDuoApp-1.0.1-zh-Hans-unsigned.ipa | tail -1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ForceDuoApp-1.0.1-zh-Hans-unsigned
+          path: ForceDuoApp-1.0.1-zh-Hans-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
