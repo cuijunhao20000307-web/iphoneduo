@@ -1,4 +1,4 @@
-name: Build ForceDuo 2.1 Chinese Build 4
+name: Build ForceDuo 2.1 Chinese Build 5
 on:
   push:
     branches: [build/forceduo-2-1-zh]
@@ -23,6 +23,7 @@ jobs:
           set -euo pipefail
           cp -R localization/force-duo-2.1-overlay/. upstream/ForceDuoApp/
           assets="upstream/ForceDuoApp/Sources/Assets.xcassets"
+          cp localization/rebuild-1.0.1/ForceDuoApp/Sources/Assets.xcassets/AppIcon.appiconset/ForceDuoIcon.png "$assets/AppIcon.appiconset/ForceDuoIcon.png"
           mkdir -p "$assets/OwnListIcon.imageset"
           sips -z 180 180 "$assets/AppIcon.appiconset/ForceDuoIcon.png" --out "$assets/OwnListIcon.imageset/icon.png"
           plutil -lint upstream/ForceDuoApp/ForceDuo.xcodeproj/project.pbxproj
@@ -37,11 +38,11 @@ jobs:
           test -f "$app/zh-Hans.lproj/Localizable.strings"
           mkdir -p "$RUNNER_TEMP/ForceDuo21Package/Payload"
           cp -R "$app" "$RUNNER_TEMP/ForceDuo21Package/Payload/ForceDuo.app"
-          (cd "$RUNNER_TEMP/ForceDuo21Package" && zip -qry "$GITHUB_WORKSPACE/ForceDuo-2.1-zh-Hans-build4-unsigned.ipa" Payload)
-          unzip -t ForceDuo-2.1-zh-Hans-build4-unsigned.ipa | tail -1
+          (cd "$RUNNER_TEMP/ForceDuo21Package" && zip -qry "$GITHUB_WORKSPACE/ForceDuo-2.1-zh-Hans-build5-unsigned.ipa" Payload)
+          unzip -t ForceDuo-2.1-zh-Hans-build5-unsigned.ipa | tail -1
       - uses: actions/upload-artifact@v4
         with:
-          name: ForceDuo-2.1-zh-Hans-build4-unsigned
-          path: ForceDuo-2.1-zh-Hans-build4-unsigned.ipa
+          name: ForceDuo-2.1-zh-Hans-build5-unsigned
+          path: ForceDuo-2.1-zh-Hans-build5-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
