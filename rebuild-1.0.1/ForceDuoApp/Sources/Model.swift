@@ -122,7 +122,10 @@ final class AppCatalog {
             }
             guard passes else { return false }
             guard !search.isEmpty else { return true }
-            return app.name.localizedCaseInsensitiveContains(search) || app.id.localizedCaseInsensitiveContains(search)
+            let displayName = AppPresentation.title(id: app.id, fallback: app.name)
+            return displayName.localizedCaseInsensitiveContains(search)
+                || app.name.localizedCaseInsensitiveContains(search)
+                || app.id.localizedCaseInsensitiveContains(search)
         }
     }
 
