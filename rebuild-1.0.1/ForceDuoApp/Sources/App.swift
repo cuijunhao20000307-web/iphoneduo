@@ -244,11 +244,11 @@ struct AppRow: View {
     var body: some View {
         let status = catalog.status(of: app)
         let wanted = catalog.selection.contains(app.id)
-        let displayName = AppPresentation.title(id: app.id, fallback: app.name)
+        let displayName = catalog.displayName(for: app)
         HStack(spacing: 12) {
             AppIcon(id: app.id, name: displayName)
             VStack(alignment: .leading, spacing: 3) {
-                Text(displayName).font(.body.weight(.medium)).lineLimit(1)
+                Text(displayName).font(.body.weight(.medium)).lineLimit(2)
                 Text(app.id).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 HStack(spacing: 6) {
                     Tag(text: Text(verbatim: "SDK \(app.sdk)"), tint: .secondary)

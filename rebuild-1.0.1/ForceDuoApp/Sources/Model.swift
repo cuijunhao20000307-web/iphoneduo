@@ -79,6 +79,11 @@ final class AppCatalog {
     var storePath: String?
     var engineLog = ""
     var icons: [String: UIImage] = [:]
+    var nameOverrides: [String: String] = [:]
+
+    func displayName(for app: InstalledApp) -> String {
+        AppPresentation.title(id: app.id, fallback: app.name, storeName: nameOverrides[app.id])
+    }
 
     /// What the user wants enabled (UI toggles).
     var selection: Set<String> = []
@@ -122,7 +127,7 @@ final class AppCatalog {
             }
             guard passes else { return false }
             guard !search.isEmpty else { return true }
-            let displayName = AppPresentation.title(id: app.id, fallback: app.name)
+            let displayName = self.displayName(for: app)
             return displayName.localizedCaseInsensitiveContains(search)
                 || app.name.localizedCaseInsensitiveContains(search)
                 || app.id.localizedCaseInsensitiveContains(search)
