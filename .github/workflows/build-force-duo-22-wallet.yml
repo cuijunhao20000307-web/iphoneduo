@@ -1,0 +1,61 @@
+name: Build ForceDuo 2.2 Wallet Chinese Build 6
+on:
+  push:
+    branches: [build/forceduo-2-2-wallet-zh]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: localization
+      - uses: actions/checkout@v4
+        with:
+          repository: 34306/ForceDuoApp
+          ref: 231b0fbe676024f58ccc0a7d4544781cc2e2b012
+          path: upstream
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: NaiveTomcat/HotCards
+          ref: f07b52f6437bcfc42b921b08be021b0737d5ce7e
+          path: hotcards
+          persist-credentials: false
+      - name: Apply Chinese source overlay
+        run: |
+          set -euo pipefail
+          cp -R localization/force-duo-2.1-overlay/. upstream/ForceDuoApp/
+          assets="upstream/ForceDuoApp/Sources/Assets.xcassets"
+          cp localization/rebuild-1.0.1/ForceDuoApp/Sources/Assets.xcassets/AppIcon.appiconset/ForceDuoIcon.png "$assets/AppIcon.appiconset/ForceDuoIcon.png"
+          mkdir -p "$assets/OwnListIcon.imageset"
+          sips -z 180 180 "$assets/AppIcon.appiconset/ForceDuoIcon.png" --out "$assets/OwnListIcon.imageset/icon.png"
+          plutil -lint upstream/ForceDuoApp/ForceDuo.xcodeproj/project.pbxproj
+          plutil -lint upstream/ForceDuoApp/Sources/zh-Hans.lproj/Localizable.strings
+      - name: Integrate Wallet UI and regenerate project
+        run: |
+          set -euo pipefail
+          python3 localization/scripts/integrate-wallet.py upstream/ForceDuoApp hotcards
+          if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
+          (cd upstream/ForceDuoApp && xcodegen generate)
+          plutil -lint upstream/ForceDuoApp/Sources/zh-Hans.lproj/Localizable.strings
+      - name: Build unsigned IPA
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
+          xcodebuild -project upstream/ForceDuoApp/ForceDuo.xcodeproj -scheme ForceDuo -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/ForceDuo21Derived" CODE_SIGNING_ALLOWED=NO build
+          app="$RUNNER_TEMP/ForceDuo21Derived/Build/Products/Release-iphoneos/ForceDuo.app"
+          test -f "$app/ForceDuo"
+          test -f "$app/zh-Hans.lproj/Localizable.strings"
+          mkdir -p "$RUNNER_TEMP/ForceDuo21Package/Payload"
+          cp -R "$app" "$RUNNER_TEMP/ForceDuo21Package/Payload/ForceDuo.app"
+          (cd "$RUNNER_TEMP/ForceDuo21Package" && zip -qry "$GITHUB_WORKSPACE/ForceDuo-2.2-wallet-zh-Hans-build6-unsigned.ipa" Payload)
+          unzip -t ForceDuo-2.2-wallet-zh-Hans-build6-unsigned.ipa | tail -1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ForceDuo-2.2-wallet-zh-Hans-build6-unsigned
+          path: ForceDuo-2.2-wallet-zh-Hans-build6-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
