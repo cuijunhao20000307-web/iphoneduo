@@ -61,7 +61,7 @@ s = cut(s, "            PasscodeThemeTab()", "        }\n        .alert")
 s = replace(s, "Apple Wallet skins, passcode themes and wallpapers through the hotd0g sandbox escape", "Wallet card artwork customization")
 s = replace(s, "    @State private var showCredits = false\n", "    @State private var showCredits = false\n    @State private var confirmArtworkWrite = false\n")
 s = replace(s, "            vm.flashCards()\n", "            confirmArtworkWrite = true\n")
-s = replace(s, '            .alert("Couldn\\'t Load Photo", isPresented: $photoLoadFailed) {'.replace("\\'", "'"), '''            .confirmationDialog("Apply card artwork?", isPresented: $confirmArtworkWrite, titleVisibility: .visible) {
+s = replace(s, """            .alert("Couldn't Load Photo", isPresented: $photoLoadFailed) {""", '''            .confirmationDialog("Apply card artwork?", isPresented: $confirmArtworkWrite, titleVisibility: .visible) {
                 Button("Apply artwork") { vm.flashCards() }
                 Button("Cancel", role: .cancel) {}
             } message: {
