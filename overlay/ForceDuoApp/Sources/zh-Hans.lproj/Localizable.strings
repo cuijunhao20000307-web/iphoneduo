@@ -69,3 +69,43 @@
 "OK" = "确定";
 "Restore original SDK" = "恢复原始 SDK";
 "To recover: find the affected game, turn it off or swipe left and choose Restore original SDK, tap Apply, then restart the iPhone Duo." = "恢复方法：找到出问题的游戏，关闭开关，或向左滑动并选择“恢复原始 SDK”；然后点击“应用”并重启 iPhone Duo。";
+"SDK 27.1 (default)" = "SDK 27.1（默认）";
+"Test SDK 27.0" = "测试 SDK 27.0";
+"Test SDK 27.2.1" = "测试 SDK 27.2.1";
+"Audio compatibility SDK" = "音频兼容 SDK";
+"Turn on an app to force SDK 27.1. Use the waveform control for an audio compatibility test; turn off to restore the original SDK." = "开启应用默认强制 SDK 27.1；点波形按钮测试音频兼容版本；关闭开关可恢复原始 SDK。";
+"SDK settings affect the game layout. Audio recovery while force-enlarged has not been verified." = "SDK 设置会影响游戏布局。强制放大时的声音恢复仍待验证。";
+
+"Share SDK diagnostics" = "分享 SDK 诊断";
+"SDK verification failed. Restore points were kept. Reload and try again." = "SDK 核对未通过，已保留原始记录。请刷新后重试。";
+"Recover SDK from installed app" = "从安装文件找回原始 SDK";
+"Compiled SDK recovered. Tap Apply to restore it, then restart the phone." = "已读取应用编译 SDK。请点“应用”恢复，然后重启手机。";
+"Installed app not found. Reload and try again." = "找不到已安装的应用，请刷新后重试。";
+"Cannot read the installed app identity. No SDK was changed." = "无法读取安装文件或核对应用身份，未修改 SDK。";
+"Cannot read a supported executable header. No SDK was changed." = "无法读取受支持的程序头，未修改 SDK。";
+"Executable SDK is missing or ambiguous. No SDK was changed." = "程序内的 SDK 信息缺失或不一致，未修改 SDK。";
+
+// Compatibility recovery and protection
+"Could not save the cache backup. Nothing written." = "无法保存缓存备份，未写入系统缓存。";
+"Compatibility" = "兼容";
+"Compatibility protection" = "兼容保护";
+"Sound / black screen recovery" = "声音 / 黑屏兼容恢复";
+"Restore saved original SDK" = "恢复已保存的原始 SDK";
+"Remove compatibility protection" = "解除兼容保护";
+"The recorded SDK already matches the installed app. Compatibility protection is enabled; no cache write is needed." = "当前 SDK 记录已经与安装程序一致，已启用兼容保护，无需写入缓存。若仍有静音或黑屏，请分享该应用的诊断信息。";
+"For sound lost after Notification Center, Control Center, folding or unfolding, or an app that opens to a black screen: recover its compiled SDK, tap Apply, then restart. This removes forced adaptation for this app and protects it from Select all. It does not patch the app's audio or rendering code." = "下拉通知中心、控制中心、合盖或展开后无声，或应用启动黑屏时：找回该应用的原始 SDK，点“应用”并重启手机。这会撤销该应用的强制适配，并防止“全选”再次启用。兼容恢复不会修改该应用内部的音频或画面代码。";
+"%@ changed since the list was loaded. Reload before applying. Nothing written." = "载入列表后，%@ 的安装记录已变更。请刷新列表后重试，本次未写入。";
+"An app is no longer installed. Reload before applying. Nothing written." = "要修改的应用已不在安装列表中。请刷新列表，本次未写入。";
+"The app was updated during recovery. Reload and try again." = "恢复过程中应用已更新。请刷新列表后重试。";
+"The cache changed while it was being read. Reload and try again." = "系统缓存在读取时发生变化。请刷新列表后重试。";
+"Diagnostics saved in Files → On My iPhone → Force Duo → Diagnostics." = "诊断已保存。前往“文件”→“我的 iPhone”→“Force Duo”→“Diagnostics”查看。";
+"Removing compatibility protection keeps the pending restore. Turn the app back on to cancel it." = "解除兼容保护后，待恢复操作仍会保留。重新打开此应用的开关可取消恢复。";
+"Restore only this app for the sound test" = "仅恢复此应用，测试声音";
+"For the sound test, restore only this app to turn off its forced adaptation. Restart the phone, then test unfolding and Notification Center separately." = "恢复后，此应用会退出强制适配。请重启手机，再分别测试翻开切到内屏和下拉、收起通知中心后的声音。";
+"The app record changed. Refresh and try the single-app restore again." = "应用记录发生变化。请刷新列表后重新尝试单独恢复。";
+"Restart the iPhone Duo, then test unfolding in the game and opening and dismissing Notification Center separately." = "请重启 iPhone Duo，再分别测试游戏切到内屏，以及下拉并收起通知中心后的声音。";
+"Test SDK 27.0 for this app only" = "仅对此应用试用 SDK 27.0";
+"SDK 27.0 may leave the game at its original size. Restoring the original SDK removes forced enlargement for this game." = "SDK 27.0 可能让游戏保持原尺寸。恢复原始 SDK 会取消这款游戏的强制放大。";
+"This app is not eligible for the SDK 27.0 test. Refresh the app list and check its original SDK." = "此应用无法试用 SDK 27.0。请刷新列表并确认原始 SDK。";
+
+"Duplicate app records found. Refresh the list before continuing." = "发现重复的应用记录。请刷新列表后再继续。";

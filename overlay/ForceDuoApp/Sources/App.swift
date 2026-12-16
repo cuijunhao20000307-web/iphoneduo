@@ -12,7 +12,8 @@ struct ForceDuoApp: App {
             DispatchQueue.global().async {
                 let text: String
                 do {
-                    text = try FDEngine.shared.applyVersions([id: SDKVersion.target.triple], dryRun: true)
+                    text = try FDEngine.shared.applyVersions([id: SDKVersion.target.triple],
+                                                             expectedSDKs: nil, expectedContainers: nil, dryRun: true)
                 } catch {
                     text = "FAILED: \(error.localizedDescription)"
                 }
@@ -47,7 +48,7 @@ struct ForceDuoApp: App {
                 .environment(catalog)
                 .task {
                     let debugRun = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("--fd-dryrun=") || $0 == "--fd-dump" || $0.hasPrefix("--fd-probe=") }
-                    if !debugRun { await catalog.reload() }
+                    if !debugRun { await catalog.loadIfNeeded() }
                 }
         }
     }
@@ -56,7 +57,7 @@ struct ForceDuoApp: App {
 struct RootView: View {
     @Environment(AppCatalog.self) private var catalog
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @State private var filter: AppFilter? = .legacy
+    @State private var filter: AppFilter? = .all
     @State private var column: NavigationSplitViewColumn = .detail
     @State private var visibility: NavigationSplitViewVisibility = .automatic
 
@@ -204,7 +205,7 @@ struct AppListView: View {
                         AppRow(app: app)
                     }
                 } footer: {
-                    Text("Turn an app on to force SDK \(SDKVersion.target.description). Turn a forced app off to restore its original SDK.")
+                    Text("Turn on an app to force SDK 27.1. Use the waveform control for an audio compatibility test; turn off to restore the original SDK.")
                 }
             }
         }
@@ -219,9 +220,11 @@ struct AppListView: View {
                     Button("Deselect all", systemImage: "xmark.circle") { catalog.deselectAll() }
                     Divider()
                     Button("Reload", systemImage: "arrow.clockwise") { Task { await catalog.reload() } }
+                        .disabled(catalog.loading || catalog.applying)
                     Button("Export diagnostics", systemImage: "stethoscope") {
-                        Task.detached { _ = try? FDEngine.shared.exportDiagnostics() }
+                        Task { await catalog.exportDiagnostics() }
                     }
+                    .disabled(catalog.loading || catalog.applying)
                     Button("Game compatibility", systemImage: "gamecontroller") { showCompatibilityHelp = true }
                 } label: {
                     Image(systemName: "ellipsis")
@@ -242,6 +245,7 @@ struct AppListView: View {
 struct AppRow: View {
     @Environment(AppCatalog.self) private var catalog
     let app: InstalledApp
+    @State private var showRecovery = false
 
     var body: some View {
         let status = catalog.status(of: app)
@@ -254,26 +258,90 @@ struct AppRow: View {
                 HStack(spacing: 6) {
                     Tag(text: Text(verbatim: "SDK \(app.sdk)"), tint: .secondary)
                     Tag(text: Text(status.label), tint: status.tint)
+                    if catalog.compatibilityProtected.contains(app.id) {
+                        Tag(text: Text("Compatibility protection"), tint: .orange)
+                    }
                     if !app.storeSigned { Tag(text: Text("Sideload"), tint: .purple) }
-                    if wanted && app.sdk < .target { Tag(text: Text(verbatim: "→ \(SDKVersion.target)"), tint: .green) }
-                    if !wanted && status == .forced { Tag(text: Text("→ original"), tint: .red) }
+                    if wanted && app.sdk != catalog.desiredSDK(for: app) {
+                        Tag(text: Text(verbatim: "→ \(catalog.desiredSDK(for: app))"), tint: .green)
+                    }
+                    if catalog.hasPendingRestore(for: app) { Tag(text: Text("→ original"), tint: .red) }
                 }
             }
             Spacer(minLength: 8)
+            Button {
+                showRecovery = true
+            } label: {
+                Image(systemName: "shield.lefthalf.filled")
+                    .accessibilityLabel("Sound / black screen recovery")
+            }
+            .buttonStyle(.borderless)
+            if wanted && catalog.canToggle(app) {
+                Menu {
+                    Button("SDK 27.1 (default)") { catalog.setTrialTarget(nil, for: app) }
+                    Button("Test SDK 27.0") { catalog.setTrialTarget(.trial27, for: app) }
+                    Button("Test SDK 27.2.1") { catalog.setTrialTarget(.trialLatest, for: app) }
+                } label: {
+                    Image(systemName: "waveform.path")
+                        .font(.body)
+                        .accessibilityLabel("Audio compatibility SDK")
+                }
+            }
             Toggle("", isOn: catalog.binding(for: app))
                 .labelsHidden()
                 .disabled(!catalog.canToggle(app))
         }
         .padding(.vertical, 2)
-        .contentShape(.rect)
-        .onTapGesture {
-            guard catalog.canToggle(app) else { return }
-            catalog.binding(for: app).wrappedValue.toggle()
+        .disabled(catalog.applying || catalog.loading)
+        .confirmationDialog("Sound / black screen recovery", isPresented: $showRecovery, titleVisibility: .visible) {
+            Button("Restore only this app for the sound test") {
+                Task { await catalog.restoreAudioBaseline(for: app) }
+            }
+            if catalog.canTestConservativeSDK(for: app) {
+                Button("Test SDK 27.0 for this app only") {
+                    Task { await catalog.testConservativeSDK(for: app) }
+                }
+            }
+            Button("Recover SDK from installed app") {
+                Task { await catalog.recoverOriginal(for: app) }
+            }
+            if catalog.originals[app.id] != nil {
+                Button("Restore saved original SDK") { catalog.restoreOriginal(for: app) }
+            }
+            if catalog.compatibilityProtected.contains(app.id) {
+                Button("Remove compatibility protection", role: .destructive) {
+                    catalog.removeCompatibilityProtection(for: app)
+                }
+            }
+        } message: {
+            Text("SDK 27.0 may leave the game at its original size. Restoring the original SDK removes forced enlargement for this game.")
+            if catalog.hasPendingRestore(for: app) {
+                Text("Removing compatibility protection keeps the pending restore. Turn the app back on to cancel it.")
+            }
         }
-        .swipeActions(edge: .trailing) {
-            if status == .forced && wanted {
+        .contextMenu {
+            Button("Recover SDK from installed app", systemImage: "arrow.counterclockwise") {
+                Task { await catalog.recoverOriginal(for: app) }
+            }
+            if catalog.originals[app.id] != nil {
                 Button("Restore original SDK", systemImage: "arrow.uturn.backward") {
-                    catalog.selection.remove(app.id)
+                    catalog.restoreOriginal(for: app)
+                }
+            }
+            if catalog.compatibilityProtected.contains(app.id) {
+                Button("Remove compatibility protection", systemImage: "shield.slash") {
+                    catalog.removeCompatibilityProtection(for: app)
+                }
+            }
+            ShareLink(item: catalog.diagnosticReport(for: app)) {
+                Label("Share SDK diagnostics", systemImage: "square.and.arrow.up")
+            }
+        }
+        .contentShape(.rect)
+        .swipeActions(edge: .trailing) {
+            if catalog.originals[app.id] != nil {
+                Button("Restore original SDK", systemImage: "arrow.uturn.backward") {
+                    catalog.restoreOriginal(for: app)
                 }
                 .tint(.orange)
             }
@@ -384,8 +452,10 @@ struct CompatibilityHelpView: View {
         NavigationStack {
             List {
                 Section("Game compatibility") {
+                    Text("For sound lost after Notification Center, Control Center, folding or unfolding, or an app that opens to a black screen: recover its compiled SDK, tap Apply, then restart. This removes forced adaptation for this app and protects it from Select all. It does not patch the app's audio or rendering code.")
                     Text("Force Duo changes an app\'s recorded SDK version. It cannot change the game\'s display or audio code. Some games may show a black screen or lose sound after unfolding the device or opening Control Center.")
                     Text("To recover: find the affected game, turn it off or swipe left and choose Restore original SDK, tap Apply, then restart the iPhone Duo.")
+                    Text("SDK settings affect the game layout. Audio recovery while force-enlarged has not been verified.")
                 }
             }
             .navigationTitle("Game compatibility")
